@@ -1,0 +1,17 @@
+STRINGTABLE DISCARDABLE
+BEGIN
+1000 "MCWQREncode"
+
+6000 "$encode2png:$encode2png(text,dimension,pngimage,version,errorcorrectionrate) Encode a string into an image in PNG format."
+6001 "$encode2pngfile:$encode2pngfile(text,dimension,pngfilename,version,errorcorrectionrate) Encode a string into a PNG file."
+6002 "$geterrormessage:$geterrormessage() Returns the last error message"
+
+7000 "text:Text to be encoded"
+7001 "size:Dimension of the image to be generated. The default value is 10, which is used if the parameter is not provided or is equal to 0."
+7002 "pngimage:PNG image corresponding to the QR Code of the text."
+7003 "pngfilename:Name of the file where the PNG image of the QR Code will be saved."
+7004 "version:QR Code version to be generated. 0 means the version will be calculated dynamically by the API."
+7005 "errorcorrectionrate:Error correction rate (L/M/Q/H)"
+
+31000 "MCWQREncodeWndProc"
+END

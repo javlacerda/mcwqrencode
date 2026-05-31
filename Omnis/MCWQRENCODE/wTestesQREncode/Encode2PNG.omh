@@ -1,0 +1,11 @@
+Do MCWQREncode.$encode2png(ivcText,ivnSize,lvbinImage,ivnVersion,ivcErrorCorrectionLevel) Returns lvbOk
+If not(lvbOk)
+	Do MCWQREncode.$geterrormessage() Returns lvcErrorMessage
+	OK message Error (Icon) {Error!// //[lvcErrorMessage]}
+	Quit method kFalse
+End If
+
+Do pictconvfrom("PNG",lvbinImage) Returns ivbImage
+
+Redraw (Refresh now) jcImage
+Quit method kTrue

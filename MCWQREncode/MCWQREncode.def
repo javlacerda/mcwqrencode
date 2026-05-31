@@ -1,0 +1,4 @@
+LIBRARY MCWQREncode
+EXPORTS 
+MCWQREncodeWndProc  @1
+ 

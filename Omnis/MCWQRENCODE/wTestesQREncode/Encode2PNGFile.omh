@@ -1,0 +1,13 @@
+Do FileOps.$putfilename(lvcFileName,"Save File","*.png") Returns lvbOk
+If not(lvbOk)
+	Quit method kFalse
+End If
+
+Do MCWQREncode.$encode2pngfile(ivcText,ivnSize,lvcFileName,ivnVersion,ivcErrorCorrectionLevel) Returns lvbOk
+If not(lvbOk)
+	Do MCWQREncode.$geterrormessage() Returns lvcErrorMessage
+	OK message Error (Icon) {Error!// //[lvcErrorMessage]}
+	Quit method kFalse
+End If
+
+Quit method kTrue
