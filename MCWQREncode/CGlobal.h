@@ -3,20 +3,23 @@
 
 #include <string>
 
+/*
+** Keeps the error message of the last operation.
+** There is one instance per thread, so that Omnis Server threads do not see each other's messages.
+*/
 class CGlobal
 {
 private:
-    CGlobal();
+   CGlobal() = default;
 
-    static CGlobal *instance;
-    std::wstring message;
+   std::string message;
 
 public:
-    static CGlobal *GetInstance();
+   static CGlobal *GetInstance();
 
-    void initMessage();
-    void setMessage(const std::wstring &valor);
-    std::wstring getMessage() const;
+   void initMessage();
+   void setMessage(const std::string &valor);
+   std::string getMessage() const;
 };
 
 #endif

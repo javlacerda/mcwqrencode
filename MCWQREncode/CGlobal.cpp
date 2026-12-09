@@ -1,37 +1,27 @@
 /*
 ** MCWQREncode - Omnis / QRCode Generation External Component
-** Manages erros messages from last operation
+** Manages the error message of the last operation
 */
 
 #include "CGlobal.h"
 
-CGlobal *CGlobal::instance = nullptr;
-
-CGlobal::CGlobal()
-{
-    initMessage();
-}
-
 CGlobal *CGlobal::GetInstance()
 {
-    if (instance == nullptr) {
-        instance = new CGlobal();
-    }
-
-    return instance;
+   static thread_local CGlobal instance;
+   return &instance;
 }
 
 void CGlobal::initMessage()
 {
-    message = L"";
+   message.clear();
 }
 
-void CGlobal::setMessage(const std::wstring &valor)
+void CGlobal::setMessage(const std::string &valor)
 {
-    message = valor;
+   message = valor;
 }
 
-std::wstring CGlobal::getMessage() const
+std::string CGlobal::getMessage() const
 {
-    return message;
+   return message;
 }

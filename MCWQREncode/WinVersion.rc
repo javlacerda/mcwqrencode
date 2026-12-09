@@ -1,8 +1,8 @@
 #include <winver.h>
 
 VS_VERSION_INFO VERSIONINFO
-FILEVERSION     2022,11,16
-PRODUCTVERSION  2022,11,16
+FILEVERSION     2026,12,9
+PRODUCTVERSION  2026,12,9
 FILEOS          VOS_NT_WINDOWS32
 FILETYPE        VFT_DLL
 FILESUBTYPE     VFT2_UNKNOWN
@@ -16,8 +16,8 @@ BEGIN
              VALUE "FileDescription", "Geração de QR Codes\0"
              VALUE "LegalCopyright",  "Copyright 2020 (c) Prozis.Tech, S. A.\0"
              VALUE "ProductName",     "GM - Gestão Macwin\0"
-             VALUE "ProductVersion",  "2022.11.16\0"
-             VALUE "FileVersion",     "2022.11.16\0"
+             VALUE "ProductVersion",  "2026.12.9\0"
+             VALUE "FileVersion",     "2026.12.9\0"
              VALUE "InternalName",    "MCWQREncode\0"
          END
      END

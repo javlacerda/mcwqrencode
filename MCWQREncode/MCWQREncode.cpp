@@ -3,7 +3,10 @@
 ** DLL Entry point
 */
 
+#include <cerrno>
 #include <memory>
+#include <new>
+#include <stdexcept>
 
 #include <qrencode.h>
 
@@ -13,66 +16,83 @@
 #include "Utils.h"
 
 constexpr qshort VERSION_MAJOR = 1;
-constexpr qshort VERSION_MINOR = 6;
+constexpr qshort VERSION_MINOR = 7;
+
+constexpr int DEFAULT_SIZE = 10;
 
 /*
 ** Global variables
 */
 ECOparam paramsEncode2PNG[] =
 {
-    {7000, fftCharacter, 0, 0},
-    {7001, fftInteger,   0, 0},
-    {7002, fftBinary,    0, 0},
-    {7004, fftInteger,   0, 0},
-    {7005, fftCharacter, 0, 0}
+   {7000, fftCharacter, 0, 0},
+   {7001, fftInteger,   0, 0},
+   {7002, fftBinary,    0, 0},
+   {7004, fftInteger,   0, 0},
+   {7005, fftCharacter, 0, 0}
 };
 
 ECOparam paramsEncode2PNGFile[] =
 {
-    {7000, fftCharacter, 0, 0},
-    {7001, fftInteger,   0, 0},
-    {7003, fftCharacter, 0, 0},
-    {7004, fftInteger,   0, 0},
-    {7005, fftCharacter, 0, 0},
+   {7000, fftCharacter, 0, 0},
+   {7001, fftInteger,   0, 0},
+   {7003, fftCharacter, 0, 0},
+   {7004, fftInteger,   0, 0},
+   {7005, fftCharacter, 0, 0}
 };
 
 ECOmethodEvent encodeFuncs[] =
 {
-    {cEncode2PNGFunction,      6000, fftBoolean,   sizeof(paramsEncode2PNG) / sizeof(ECOparam),     paramsEncode2PNG,     0, 0},
-    {cEncode2PNGFileFunction,  6001, fftBoolean,   sizeof(paramsEncode2PNGFile) / sizeof(ECOparam), paramsEncode2PNGFile, 0, 0},
-    {cGetErrorMessageFunction, 6002, fftCharacter, 0,                                               0,                    0, 0},
+   {cEncode2PNGFunction,      6000, fftBoolean,   sizeof(paramsEncode2PNG) / sizeof(ECOparam),     paramsEncode2PNG,     0, 0},
+   {cEncode2PNGFileFunction,  6001, fftBoolean,   sizeof(paramsEncode2PNGFile) / sizeof(ECOparam), paramsEncode2PNGFile, 0, 0},
+   {cGetErrorMessageFunction, 6002, fftCharacter, 0,                                               0,                    0, 0}
 };
 
 #define cFunctionsCount (sizeof(encodeFuncs) / sizeof(encodeFuncs[0]))
 
 /*
-** DLL "entry" function. This function is alwa
+** QRcode objects are allocated by libqrencode and must be released with QRcode_free
+*/
+typedef std::unique_ptr<QRcode, decltype(&QRcode_free)> QRcodePtr;
+
+/*
+** Options shared by the encode functions (parameters 2, 4 and 5)
+*/
+struct QROptions
+{
+   int size = DEFAULT_SIZE;
+   int version = 0;
+   QRecLevel recLevel = QR_ECLEVEL_L;
+};
+
+/*
+** DLL entry function. Omnis calls it for every message sent to the external component
 */
 extern "C" LRESULT OMNISWNDPROC MCWQREncodeWndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam, EXTCompInfo *pEci)
 {
-	ECOsetupCallbacks(hwnd, pEci);
+   ECOsetupCallbacks(hwnd, pEci);
 
-	switch (msg) {
-        case ECM_CONNECT:
-            return EXT_FLAG_LOADED | EXT_FLAG_ALWAYS_USABLE | EXT_FLAG_REMAINLOADED | EXT_FLAG_NVOBJECTS;
+   switch (msg) {
+      case ECM_CONNECT:
+         return EXT_FLAG_LOADED | EXT_FLAG_ALWAYS_USABLE | EXT_FLAG_REMAINLOADED | EXT_FLAG_NVOBJECTS;
 
-		case ECM_GETSTATICOBJECT: 
-            return ECOreturnMethods(gInstLib, pEci, &encodeFuncs[0], cFunctionsCount);
+      case ECM_GETSTATICOBJECT:
+         return ECOreturnMethods(gInstLib, pEci, &encodeFuncs[0], cFunctionsCount);
 
-		case ECM_METHODCALL:
-            return MCWMethodCall(pEci);
+      case ECM_METHODCALL:
+         return MCWMethodCall(pEci);
 
-        case ECM_GETCOMPLIBINFO:
-			return ECOreturnCompInfo(gInstLib, pEci, LIB_RES_NAME, 0);
+      case ECM_GETCOMPLIBINFO:
+         return ECOreturnCompInfo(gInstLib, pEci, LIB_RES_NAME, 0);
 
-		case ECM_ISUNICODE:
-			return qtrue;
+      case ECM_ISUNICODE:
+         return qtrue;
 
-        case ECM_GETVERSION:
-            return ECOreturnVersion(VERSION_MAJOR, VERSION_MINOR);
-    }
+      case ECM_GETVERSION:
+         return ECOreturnVersion(VERSION_MAJOR, VERSION_MINOR);
+   }
 
-	return WNDdefWindowProc(hwnd, msg, wParam, lParam, pEci);
+   return WNDdefWindowProc(hwnd, msg, wParam, lParam, pEci);
 }
 
 /*
@@ -80,31 +100,41 @@ extern "C" LRESULT OMNISWNDPROC MCWQREncodeWndProc(HWND hwnd, UINT msg, WPARAM w
 */
 qbool MCWMethodCall(EXTCompInfo *pEci)
 {
-    qlong funcId = ECOgetId(pEci);
+   qlong funcId = ECOgetId(pEci);
 
-    if (funcId == cGetErrorMessageFunction) {
-        MCWGetErrorMessage(pEci);
-        return qtrue;
-    }
+   if (funcId == cGetErrorMessageFunction) {
+      MCWGetErrorMessage(pEci);
+      return qtrue;
+   }
 
-    qbool rtnCode;
-    CGlobal::GetInstance()->initMessage();
+   CGlobal::GetInstance()->initMessage();
 
-    switch (funcId) {
-    case cEncode2PNGFunction:
-        rtnCode = MCWEncode2PNG(pEci);
-        break;
-    case cEncode2PNGFileFunction:
-        rtnCode = MCWEncode2PNGFile(pEci);
-        break;
-    default:
-        rtnCode = qfalse;
-    }
+   qbool rtnCode;
+   try {
+      switch (funcId) {
+         case cEncode2PNGFunction:
+            rtnCode = MCWEncode2PNG(pEci);
+            break;
+         case cEncode2PNGFileFunction:
+            rtnCode = MCWEncode2PNGFile(pEci);
+            break;
+         default:
+            rtnCode = qfalse;
+      }
+   }
+   catch (const std::bad_alloc &) {
+      CGlobal::GetInstance()->setMessage("It is not possible to calculate the QR Code because there is not enough memory.");
+      rtnCode = qfalse;
+   }
+   catch (const std::exception &e) {
+      CGlobal::GetInstance()->setMessage(std::string("An unexpected error occurred: ") + e.what());
+      rtnCode = qfalse;
+   }
 
-    EXTfldval rtnVal;
-    rtnVal.setBool((rtnCode == qtrue) ? preBoolTrue : preBoolFalse);
-    ECOaddParam(pEci, &rtnVal);
-    return rtnCode;
+   EXTfldval rtnVal;
+   rtnVal.setBool((rtnCode == qtrue) ? preBoolTrue : preBoolFalse);
+   ECOaddParam(pEci, &rtnVal);
+   return qtrue;
 }
 
 /*
@@ -112,10 +142,87 @@ qbool MCWMethodCall(EXTCompInfo *pEci)
 */
 void MCWGetErrorMessage(EXTCompInfo *pEci)
 {
-    EXTfldval result;
-    CHRconvFromOs cConv(reinterpret_cast<qoschar *>(const_cast<wchar_t *>(CGlobal::GetInstance()->getMessage().c_str())));
-    result.setChar(cConv.dataPtr(), cConv.len());
-    ECOaddParam(pEci, &result);
+   EXTfldval result;
+   stringToEXTfldval(CGlobal::GetInstance()->getMessage(), result);
+   ECOaddParam(pEci, &result);
+}
+
+/*
+** Reads the text to be encoded (parameter 1)
+*/
+static bool getText(EXTCompInfo *pEci, std::string &text)
+{
+   if (!getStringFromEXTCompInfo(pEci, 1, text) || text.empty()) {
+      CGlobal::GetInstance()->setMessage("It is not possible to calculate the QR Code because no text to be encoded has been defined.");
+      return false;
+   }
+
+   return true;
+}
+
+/*
+** Reads the size (parameter 2), version (parameter 4) and error correction rate (parameter 5).
+** Missing or invalid size/version values are replaced by the defaults.
+*/
+static bool getOptions(EXTCompInfo *pEci, QROptions &options)
+{
+   if (!getIntFromEXTCompInfo(pEci, 2, options.size) || options.size <= 0)
+      options.size = DEFAULT_SIZE;
+
+   if (!getIntFromEXTCompInfo(pEci, 4, options.version) || options.version < 0)
+      options.version = 0;
+
+   std::string recLevel;
+   if (!getStringFromEXTCompInfo(pEci, 5, recLevel) || recLevel.empty())
+      return true;
+
+   if (recLevel.size() == 1) {
+      switch (recLevel[0]) {
+         case 'L':
+         case 'l':
+            options.recLevel = QR_ECLEVEL_L;
+            return true;
+         case 'M':
+         case 'm':
+            options.recLevel = QR_ECLEVEL_M;
+            return true;
+         case 'Q':
+         case 'q':
+            options.recLevel = QR_ECLEVEL_Q;
+            return true;
+         case 'H':
+         case 'h':
+            options.recLevel = QR_ECLEVEL_H;
+            return true;
+      }
+   }
+
+   CGlobal::GetInstance()->setMessage("It is not possible to calculate the QR Code because the error correction rate must be L, M, Q or H.");
+   return false;
+}
+
+/*
+** Encodes the text into a QR Code. On error, sets the error message and returns an empty pointer
+*/
+static QRcodePtr encodeText(const std::string &text, const QROptions &options)
+{
+   if (options.version > QRSPEC_VERSION_MAX) {
+      CGlobal::GetInstance()->setMessage("It is not possible to calculate the QR Code because the version must be between 0 and 40.");
+      return QRcodePtr(nullptr, QRcode_free);
+   }
+
+   errno = 0;
+   QRcodePtr qrcode(QRcode_encodeString(text.c_str(), options.version, options.recLevel, QR_MODE_8, 1), QRcode_free);
+   if (!qrcode) {
+      if (errno == ERANGE)
+         CGlobal::GetInstance()->setMessage("It is not possible to calculate the QR Code because the text is too long.");
+      else if (errno == ENOMEM)
+         CGlobal::GetInstance()->setMessage("It is not possible to calculate the QR Code because there is not enough memory.");
+      else
+         CGlobal::GetInstance()->setMessage("It is not possible to calculate the QR Code because of an invalid parameter.");
+   }
+
+   return qrcode;
 }
 
 /*
@@ -123,55 +230,29 @@ void MCWGetErrorMessage(EXTCompInfo *pEci)
 */
 qbool MCWEncode2PNG(EXTCompInfo *pEci)
 {
-    std::string texto;
-    int tamanho = 10;
-    int versao = 0;
-    QRecLevel recLevel = QR_ECLEVEL_L;
-    std::string recLevelString;
+   std::string text;
+   QROptions options;
 
-    if (!getStringFromEXTCompInfo(pEci, 1, texto)) {
-        CGlobal::GetInstance()->setMessage(L"It is not possible to calculate the QR Code because no text to be encoded has been defined.");
-        return qfalse;
-    }
+   if (!getText(pEci, text) || !getOptions(pEci, options))
+      return qfalse;
 
-    if (texto.size() == 0) {
-        CGlobal::GetInstance()->setMessage(L"It is not possible to calculate the QR Code because no text to be encoded has been defined.");
-        return qfalse;
-    }
+   QRcodePtr qrcode = encodeText(text, options);
+   if (!qrcode)
+      return qfalse;
 
-    if (getIntFromEXTCompInfo(pEci, 2, tamanho)) {
-        if (tamanho <= 0)
-            tamanho = 10;
-    }
+   CPNG png(qrcode.get(), options.size);
+   std::vector<unsigned char> image;
+   if (!png.getPNG(image)) {
+      CGlobal::GetInstance()->setMessage("An error occurred while generating the PNG image: " + png.getErrorMessage());
+      return qfalse;
+   }
 
-    if (getIntFromEXTCompInfo(pEci, 4, versao)) {
-        if (versao < 0)
-            versao = 0;
-    }
+   if (!binaryToEXTCompInfo(pEci, 3, image.data(), static_cast<int>(image.size()))) {
+      CGlobal::GetInstance()->setMessage("It is not possible to calculate the QR Code because parameter 3 was not provided.");
+      return qfalse;
+   }
 
-    if (getStringFromEXTCompInfo(pEci, 5, recLevelString)) {
-        if (recLevelString == "M")
-            recLevel = QR_ECLEVEL_M;
-        else if (recLevelString == "Q")
-            recLevel = QR_ECLEVEL_Q;
-        else if (recLevelString == "H")
-            recLevel = QR_ECLEVEL_H;
-    }
-
-    std::unique_ptr<QRcode> qrcode(QRcode_encodeString(texto.c_str(), versao, recLevel, QR_MODE_8, 1));
-
-    CPNG png(qrcode.get(), tamanho);
-    std::vector<unsigned char> imagem;
-    if (!png.getPNG(imagem)) {
-        CGlobal::GetInstance()->setMessage(L"An error occurred while generating the PNG image: " + png.getErrorMessage());
-        return qfalse;
-    }
-
-    if (!binaryToEXTCompInfo(pEci, 3, imagem.data(), static_cast<int>(imagem.size()))) {
-        CGlobal::GetInstance()->setMessage(L"It is not possible to calculate the QR Code because parameter 3 was not provided.");
-        return qfalse;
-    }
-    return qtrue;
+   return qtrue;
 }
 
 /*
@@ -179,48 +260,30 @@ qbool MCWEncode2PNG(EXTCompInfo *pEci)
 */
 qbool MCWEncode2PNGFile(EXTCompInfo *pEci)
 {
-    std::string text;
-    std::string fileName;
-    int size;
-    int version = 0;
-    QRecLevel recLevel = QR_ECLEVEL_L;
-    std::string recLevelString;
+   std::string text;
+   CPNG::FileName fileName;
+   QROptions options;
 
-    if (!getStringFromEXTCompInfo(pEci, 1, text)) {
-        CGlobal::GetInstance()->setMessage(L"It is not possible to calculate the QR Code because no text to be encoded has been defined.");
-        return qfalse;
-    }
+   if (!getText(pEci, text))
+      return qfalse;
 
-    if (!getIntFromEXTCompInfo(pEci, 2, size)) 
-        size = 10;
+   if (!getStringFromEXTCompInfo(pEci, 3, fileName) || fileName.empty()) {
+      CGlobal::GetInstance()->setMessage("It is not possible to calculate the QR Code because the file name has not been defined.");
+      return qfalse;
+   }
 
-    if (!getStringFromEXTCompInfo(pEci, 3, fileName)) {
-        CGlobal::GetInstance()->setMessage(L"It is not possible to calculate the QR Code because the file name has not been defined.");
-        return qfalse;
-    }
+   if (!getOptions(pEci, options))
+      return qfalse;
 
-    if (getIntFromEXTCompInfo(pEci, 4, version)) {
-        if (version < 0)
-            version = 0;
-    }
+   QRcodePtr qrcode = encodeText(text, options);
+   if (!qrcode)
+      return qfalse;
 
-    if (getStringFromEXTCompInfo(pEci, 5, recLevelString)) {
-        if (recLevelString == "M")
-            recLevel = QR_ECLEVEL_M;
-        else if (recLevelString == "Q")
-            recLevel = QR_ECLEVEL_Q;
-        else if (recLevelString == "H")
-            recLevel = QR_ECLEVEL_H;
-    }
+   CPNG png(qrcode.get(), options.size);
+   if (!png.writePNG(fileName)) {
+      CGlobal::GetInstance()->setMessage("An error occurred while generating the PNG image: " + png.getErrorMessage());
+      return qfalse;
+   }
 
-    std::unique_ptr<QRcode> qrcode(QRcode_encodeString(text.c_str(), version, recLevel, QR_MODE_8, 1));
-
-    CPNG png(qrcode.get(), size);
-    if (!png.writePNG(fileName.c_str())) {
-        CGlobal::GetInstance()->setMessage(L"An error occurred while generating the PNG image: " + png.getErrorMessage());
-        return qfalse;
-    }
-
-    return qtrue;
+   return qtrue;
 }
-

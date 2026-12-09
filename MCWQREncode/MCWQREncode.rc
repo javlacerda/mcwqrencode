@@ -7,11 +7,11 @@ BEGIN
 6002 "$geterrormessage:$geterrormessage() Returns the last error message"
 
 7000 "text:Text to be encoded"
-7001 "size:Dimension of the image to be generated. The default value is 10, which is used if the parameter is not provided or is equal to 0."
+7001 "size:Size of each QR Code module, in pixels. The default value is 10, which is used if the parameter is not provided or is less than or equal to 0."
 7002 "pngimage:PNG image corresponding to the QR Code of the text."
 7003 "pngfilename:Name of the file where the PNG image of the QR Code will be saved."
 7004 "version:QR Code version to be generated. 0 means the version will be calculated dynamically by the API."
-7005 "errorcorrectionrate:Error correction rate (L/M/Q/H)"
+7005 "errorcorrectionrate:Error correction rate (L/M/Q/H, not case sensitive). The default value is L, which is used if the parameter is not provided or is empty."
 
 31000 "MCWQREncodeWndProc"
 END
